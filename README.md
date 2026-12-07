@@ -1,6 +1,6 @@
 # Knock Control 4
 
-[Download v4.1.0](https://github.com/rdmitry0911/knock/releases/tag/v4.1.0): Mozilla-signed Firefox XPI, Chromium ZIP, Linux DEB/RPM, OpenWrt APKs and sources. [Linux packages](doc/LINUX_PACKAGES.md). [Russian guide](README_RU.md).
+[Download v4.1.1](https://github.com/rdmitry0911/knock/releases/tag/v4.1.1) for the Mozilla-signed Firefox XPI, Chromium ZIP, Linux DEB/RPM, OpenWrt APKs and sources. [Linux packages](doc/LINUX_PACKAGES.md). [Russian guide](README_RU.md).
 
 Knock Control provides a preconfigured emergency entrance (a controlled
 "backdoor") when the usual access path, such as a VPN, fails. It temporarily
@@ -40,10 +40,15 @@ no browser settings, server-status requests, HTTPS fallback or remote configurat
 endpoints. Named rules support TCP/UDP ports and ranges, ICMP, forwarding and DNAT.
 The standalone TCP/UDP CLI remains available.
 
+`knock-control apply` and `knock-control rule-set` apply policy changes while
+keeping existing profile revisions. `knock-control bump-revision PROFILE_ID`
+increments one profile and closes its active grants. Export and reimport that
+profile before the next browser knock.
+
 OpenWrt uses native C, procd and firewall4/nftables. Configuration is
 `/etc/config/knock-control`; no Python, dedicated uhttpd or web application is
 installed. Linux uses the Python administrator CLI, systemd and iptables/ipset.
-Linux package **4.1.0-1** retains the iptables-legacy capability correction.
+Linux package **4.1.1-1** includes the iptables-legacy capability correction.
 The historical 4.0.3-2 package passed full PVE 8.4.21 and 9.2.21 VM checks;
 [the Proxmox report](doc/PROXMOX_TESTING.md) describes that test's exact scope.
 An upgrade stops/disables the retired API and removes its unit/CGI. Existing

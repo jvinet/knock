@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '4.1.0'
+VERSION = '4.1.1'
 RELEASE = '1'
 
 

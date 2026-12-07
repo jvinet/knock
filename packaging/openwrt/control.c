@@ -1726,6 +1726,8 @@ static const struct cli_help_entry cli_commands[] = {
      "192.168.1.10 --dest-port 22",
      false},
     {"revoke", "Revoke a profile and remove its grants", "revoke PROFILE_ID", NULL, false},
+    {"bump-revision", "Increase one profile revision and clear its grants", "bump-revision PROFILE_ID",
+     "Export and import the updated profile before its next browser knock.", false},
     {"apply", "Apply committed UCI settings and clear current grants", "apply",
      "For manual UCI edits, use:\n  uci commit knock-control\n  /etc/init.d/knock-control reload",
      false},
@@ -1817,7 +1819,7 @@ static void validate_cli(const char *action, J *o, J *pos) {
     } else if (!strcmp(action, "qr")) {
         allowed = qr_opts;
         count = 1;
-    } else if (!strcmp(action, "revoke"))
+    } else if (!strcmp(action, "revoke") || !strcmp(action, "bump-revision"))
         count = 1;
     else if (!strcmp(action, "access-ice"))
         count = 4;
@@ -2006,7 +2008,7 @@ static J *cli(int argc, char **argv) {
         lock_controller();
         J *db = load(), *changed = arr();
         json_object_object_foreach(get(db, "profiles"), id, p) {
-            number(p, "revision", iget(p, "revision", 1, 2147483646) + 1);
+            (void)p;
             append(changed, json_object_new_string(id));
         }
         publish(db, changed, false);
@@ -2067,7 +2069,7 @@ static J *cli(int argc, char **argv) {
         put(get(db, "rules"), name, normalized);
         J *changed = arr();
         json_object_object_foreach(get(db, "profiles"), id, p) {
-            number(p, "revision", iget(p, "revision", 1, 2147483646) + 1);
+            (void)p;
             append(changed, json_object_new_string(id));
         }
         publish(db, changed, false);
@@ -2106,14 +2108,20 @@ static J *cli(int argc, char **argv) {
                 put(item, "rules", copy(get(get(p, "settings"), "rules")));
             append(r, item);
         }
-    } else if (!strcmp(action, "revoke")) {
+    } else if (!strcmp(action, "revoke") || !strcmp(action, "bump-revision")) {
         const char *id = str(json_object_array_get_idx(pos, 0));
         valid_id(id);
         J *p = get(get(db, "profiles"), id);
         need(p != NULL, "Unknown profile");
-        boolean(p, "revoked", true);
-        boolean(p, "enabled", false);
-        number(p, "revision", iget(p, "revision", 1, 2147483646) + 1);
+        if (!strcmp(action, "revoke")) {
+            boolean(p, "revoked", true);
+            boolean(p, "enabled", false);
+        } else {
+            long long revision = iget(p, "revision", 1, 2147483646) + 1;
+            number(p, "revision", revision);
+            text(r, "profile_id", id);
+            number(r, "revision", revision);
+        }
         J *changed = arr();
         append(changed, json_object_new_string(id));
         publish(db, changed, false);

@@ -354,8 +354,12 @@ def main():
     new.add_argument('--out', type=Path, required=True)
     new.add_argument('--qr-out',type=Path)
     new.add_argument('--native-only',action='store_true')
-    for action in ('export', 'revoke'):
-        command = sub.add_parser(action)
+    for action, description in (
+        ('export', 'Export an existing profile'),
+        ('revoke', 'Revoke a profile and remove its grants'),
+        ('bump-revision', 'Increase one profile revision and clear its grants'),
+    ):
+        command = sub.add_parser(action, help=description, description=description)
         command.add_argument('profile_id')
         if action == 'export': command.add_argument('--out', type=Path, required=True)
     qr=sub.add_parser('qr')
@@ -406,7 +410,6 @@ def main():
                 atomic_write(CONFIG,json.dumps(db,indent=2)+'\n')
                 print(json.dumps({'ok':True}))
             elif args.action == 'apply':
-                for profile in db['profiles'].values():profile['revision']+=1
                 publish(db,db['profiles'].keys())
                 print(json.dumps({'ok':True}))
             elif args.action == 'issue':
@@ -425,7 +428,6 @@ def main():
                 value = {k: getattr(args,k) for k in ('type','protocol','dest_ip','dest_port','icmp_type','interface') if getattr(args,k) is not None}
                 if args.ports is not None: value['ports'] = args.ports.split(',')
                 db.setdefault('rules',{})[args.name] = named_rules.normalize(value)
-                for p in db['profiles'].values(): p['revision'] += 1
                 publish(db, list(db['profiles']))
                 print(json.dumps({'ok':True,'rule':args.name}))
             elif args.action == 'rules':
@@ -440,12 +442,19 @@ def main():
                 if args.out:write_qr(bundle,args.out)
                 if args.terminal:print(terminal_qr(bundle))
                 else:print(json.dumps({'ok':True,'qr_file':str(args.out)}))
-            elif args.action == 'revoke':
-                profile = db['profiles'].get(profile_id(args.profile_id))
+            elif args.action in ('revoke', 'bump-revision'):
+                ident = profile_id(args.profile_id)
+                profile = db['profiles'].get(ident)
                 if not profile: raise ValueError('Unknown profile')
-                profile['revoked'] = True; profile['enabled'] = False; profile['revision'] += 1
-                publish(db, [args.profile_id])
-                print(json.dumps({'ok': True}))
+                result = {'ok': True}
+                if args.action == 'revoke':
+                    profile['revoked'] = True
+                    profile['enabled'] = False
+                else:
+                    profile['revision'] = integer(profile['revision'], 1, 2147483646, 'revision') + 1
+                    result.update(profile_id=ident, revision=profile['revision'])
+                publish(db, [ident])
+                print(json.dumps(result))
             elif args.action == 'activate':
                 db['activated'] = True
                 publish(db, db['profiles'].keys(), start=True)

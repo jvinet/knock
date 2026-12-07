@@ -1,5 +1,5 @@
 Name:           knock-control
-Version:        4.1.0
+Version:        4.1.1
 Release:        1%{?dist}
 Summary:        Authenticated emergency access with browser ON/OFF
 License:        GPL-2.0-or-later AND MIT
@@ -59,6 +59,9 @@ fi
 %license /usr/share/doc/knock-control/COPYING
 
 %changelog
+* Mon Dec 7 2026 Dmitry R <29107637+rdmitry0911@users.noreply.github.com> - 4.1.1-1
+- Preserve profile revisions during rule updates; add an explicit per-profile bump.
+
 * Mon Oct 26 2026 Dmitry R <29107637+rdmitry0911@users.noreply.github.com> - 4.1.0-1
 - Authenticate split UDP/TCP access addresses using a passive TCP proof.
 

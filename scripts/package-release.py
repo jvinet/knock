@@ -1,12 +1,14 @@
 #!/usr/bin/python3
 """Package reviewable sources and browser artifacts; never include local credentials."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import zipfile
 root=Path(__file__).resolve().parents[1]
 subprocess.run(['/usr/bin/python3',str(root/'scripts/package-extension.py')],check=True)
-dist=root/'dist';version='4.1.0'
+dist=root/'dist';version='4.1.1'
+browser_version=json.loads((root/'extension/manifest.json').read_text())['version']
 files=[]
 for directory in ('src','controller','extension','packaging','scripts','tests','doc'):
     for path in (root/directory).rglob('*'):
@@ -17,7 +19,7 @@ for name in ('README.md','README_RU.md','COPYING','THIRD_PARTY.json','Makefile.a
 output=dist/f'knock-control-{version}-source.zip'
 with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(files):archive.write(path,Path(f'knock-control-{version}')/path.relative_to(root))
-    firefox = dist / f'knock-control-firefox-{version}.xpi'
+    firefox = dist / f'knock-control-firefox-{browser_version}.xpi'
     if not firefox.exists():
         firefox = dist / 'knock-control-firefox-mobile.unsigned.xpi'
     for path in (dist/'knock-control-chromium-browser.zip', firefox, dist/'knock-control-web-app.zip'):

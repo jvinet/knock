@@ -1,8 +1,8 @@
 # Knock Control 4
 
-[Скачать релиз 4.1.0](https://github.com/rdmitry0911/knock/releases/tag/v4.1.0): подписанный Mozilla XPI, Chromium ZIP, Linux DEB/RPM, OpenWrt APK и исходники.
+[Скачать релиз 4.1.1](https://github.com/rdmitry0911/knock/releases/tag/v4.1.1) с подписанным Mozilla XPI, Chromium ZIP, Linux DEB/RPM, OpenWrt APK и исходниками.
 Установка и сборка deb/rpm описаны в [руководстве по Linux-пакетам](doc/LINUX_PACKAGES.md).
-Для Proxmox используйте **deb 4.1.0-1**: исправлены права службы для iptables-legacy.
+Для Proxmox используйте **deb 4.1.1-1** с исправленными правами службы для iptables-legacy.
 Историческая версия 4.0.3-2 проверена в полноценных VM с Proxmox 8.4.21 и 9.2.21,
 включая ON/OFF, pve-firewall, перезагрузку и переустановку. [Отчёты проверки](doc/PROXMOX_TESTING.md).
 
@@ -58,7 +58,7 @@ SSH, RDP, административным и другим сервисам, к�
 Выберите APK своей архитектуры, скопируйте на роутер и установите:
 
 ```sh
-apk add --allow-untrusted /tmp/knock-control-4.1.0-r1.apk
+apk add --allow-untrusted /tmp/knock-control-4.1.1-r1.apk
 knock-control init --public-host 203.0.113.10 --interface eth1
 knock-control issue --name Phone --ports 2222 --idle-timeout 600 --out /root/phone.json --qr-out /root/phone.png
 ```
@@ -84,17 +84,19 @@ knock-control list
 uci set knock-control.PROFILE_ID.idle_timeout='120'
 uci commit knock-control
 /etc/init.d/knock-control reload
-knock-control export PROFILE_ID --out /root/phone.json
-knock-control qr PROFILE_ID --out /root/phone.png
 ```
 
-Замените `PROFILE_ID` на выданный ID. Перезагрузка настроек изменяет ревизии и
-закрывает прежние разрешения; повторно экспортируйте и импортируйте профили.
+Замените `PROFILE_ID` на выданный ID. Применение настроек закрывает временные
+разрешения. После него можно отправить свежий knock с текущим профилем.
 Отзыв секрета закрывает разрешения всех его копий:
 
 ```sh
 knock-control revoke PROFILE_ID
 ```
+
+Чтобы явно повысить ревизию одного профиля и закрыть его временные разрешения,
+выполните `knock-control bump-revision PROFILE_ID`. Затем экспортируйте этот
+профиль и импортируйте его в браузере.
 
 ## Правила и пробросы
 
@@ -128,9 +130,9 @@ sudo knock-control activate
 sudo systemctl enable knock-control.service knock-control-firewall.service
 ```
 
-Локальный конфиг — `/etc/knock-control/settings.json`. После изменений администратором
-выполните `sudo knock-control apply`, затем экспортируйте и импортируйте новые
-ревизии. Native CLI принимает файл явно: `./knockd.sh open --profile laptop.json`.
+Локальный конфиг — `/etc/knock-control/settings.json`. После правки правил
+выполните `sudo knock-control apply` и отправьте свежий knock с текущим профилем.
+Native CLI принимает файл явно: `./knockd.sh open --profile laptop.json`.
 Для обычной последовательности TCP/UDP задайте свой внешний IPv4 в `public_ip`
 этого файла; браузерный ICE определяет его через STUN.
 

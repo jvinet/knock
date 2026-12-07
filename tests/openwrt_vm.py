@@ -132,6 +132,25 @@ with tempfile.TemporaryDirectory(prefix='knock-openwrt-vm-') as directory:
             start_echo();time.sleep(.5)
             record({'phase':'knock-only-install','result':'PASS','sha256':hashlib.sha256(args.package.read_bytes()).hexdigest(),'checks':['No Python, HTTP API, CGI, bundled web client or TLS generation','No TCP 8443 listener or unconditional firewall accept','Standard UCI config, native daemon and firewall4 check']})
             record({'phase':'browser-ice','result':'PASS','checks':check_ice(remote,ctl,work/'qmp.sock',service_port,echo_ok)})
+            ident=issued['profile_id']
+            spare=ctl('issue','--name','Second profile','--ports',service_port,'--out','/root/spare.json')['profile_id']
+            def export_profile(profile_id):
+                ctl('export',profile_id,'--out','/root/revision-test.json')
+                return json.loads(remote('cat /root/revision-test.json').stdout)
+            initial=export_profile(ident)
+            spare_initial=export_profile(spare)
+            ctl('rule-set','revision_probe','--type','input','--protocol','tcp','--ports',service_port)
+            ctl('apply')
+            assert export_profile(ident)==initial
+            assert export_profile(spare)==spare_initial
+            revision=initial['revision']+1
+            assert ctl('bump-revision',ident)=={'ok':True,'profile_id':ident,'revision':revision}
+            assert export_profile(ident)=={**initial,'revision':revision}
+            assert export_profile(spare)==spare_initial
+            ctl('revoke',spare)
+            assert remote(f'uci get knock-control.{spare}.revision').stdout.strip()==str(spare_initial['revision'])
+            assert remote(f'uci get knock-control.{spare}.revoked').stdout.strip()=='1'
+            record({'phase':'profile-revisions','result':'PASS','checks':['Apply and rule-set preserve both revisions','Explicit bump changes only its profile','Revocation keeps the revision while disabling the credential']})
             before=remote('sha256sum /etc/config/knock-control').stdout
             remote('/etc/init.d/knock-control enable && /etc/init.d/knock-control-firewall enable')
             remote('reboot',check=False);boot_id=ready(boot_id)
@@ -147,7 +166,7 @@ with tempfile.TemporaryDirectory(prefix='knock-openwrt-vm-') as directory:
             assert remote('sha256sum /etc/config/knock-control').stdout==before
             remote('fw4 check')
             record({'phase':'reinstall','result':'PASS','checks':['Credentials survive removal and reinstall','API remains absent']})
-            report={'result':'PASS','version':'4.1.0','image':args.image.name,'image_sha256':hashlib.sha256(args.image.read_bytes()).hexdigest(),'architecture':'x86_64','virtualization':'QEMU KVM','phases':results}
+            report={'result':'PASS','version':'4.1.1','image':args.image.name,'image_sha256':hashlib.sha256(args.image.read_bytes()).hexdigest(),'architecture':'x86_64','virtualization':'QEMU TCG' if args.tcg else 'QEMU KVM','phases':results}
             args.report.parent.mkdir(parents=True,exist_ok=True);args.report.write_text(json.dumps(report,indent=2)+'\n')
             print('PASS: '+str(args.report),flush=True)
         except Exception:

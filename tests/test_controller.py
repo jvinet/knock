@@ -1,5 +1,6 @@
 import base64
 import copy
+from contextlib import redirect_stdout
 import io
 import json
 import os
@@ -34,6 +35,50 @@ def database():
 
 
 class ControllerTests(unittest.TestCase):
+    def test_revision_changes_only_on_explicit_command(self):
+        db, alice, bob = database()
+        profiles = db['profiles']
+        original_revisions = {ident: profile['revision'] for ident, profile in profiles.items()}
+        old_tag = server.credential_tag(profiles[alice])
+        old_bundle = server.export_bundle(db, alice)
+
+        def command(*args):
+            with patch.object(sys, 'argv', ['knock-control', *args]), redirect_stdout(io.StringIO()) as out:
+                server.main()
+            return json.loads(out.getvalue())
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(server, 'LOCK', Path(tmp) / 'lock'), \
+             patch.object(server.os, 'geteuid', return_value=0), patch.object(server.os, 'umask'), \
+             patch.object(server, 'load', return_value=db), patch.object(server, 'publish') as publish:
+            command('apply')
+            self.assertEqual(list(publish.call_args.args[1]), [alice, bob])
+            command('rule-set', 'ssh', '--ports', '8022', '--type', 'dnat',
+                    '--dest-ip', '192.0.2.10', '--dest-port', '22')
+            self.assertEqual(list(publish.call_args.args[1]), [alice, bob])
+            self.assertEqual(db['rules']['ssh']['dest_port'], 22)
+            command('revoke', bob)
+            self.assertTrue(profiles[bob]['revoked'])
+            self.assertFalse(profiles[bob]['enabled'])
+            self.assertEqual(publish.call_args.args[1], [bob])
+            self.assertEqual({ident: profile['revision'] for ident, profile in profiles.items()}, original_revisions)
+            self.assertEqual(server.credential_tag(profiles[alice]), old_tag)
+
+            updated_revision = original_revisions[alice] + 1
+            self.assertEqual(command('bump-revision', alice),
+                             {'ok': True, 'profile_id': alice, 'revision': updated_revision})
+            self.assertEqual(publish.call_args.args[1], [alice])
+            self.assertEqual(profiles[bob]['revision'], original_revisions[bob])
+            self.assertNotEqual(server.credential_tag(profiles[alice]), old_tag)
+            updated_bundle = server.export_bundle(db, alice)
+            self.assertEqual(updated_bundle, {**old_bundle, 'revision': updated_revision})
+
+            publish.reset_mock()
+            profiles[alice]['revision'] = 2147483647
+            with self.assertRaises(ValueError):
+                command('bump-revision', alice)
+            self.assertEqual(profiles[alice]['revision'], 2147483647)
+            publish.assert_not_called()
+
     def test_rfc_totp_and_distinct_profile_domains(self):
         self.assertEqual(common.totp(CFG['secret'],59),'287082')
         db,a,b=database()

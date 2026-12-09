@@ -1782,8 +1782,8 @@ void sniff(u_char* arg, const struct pcap_pkthdr* hdr, const u_char* packet)
 			/* splice this entry out of the list */
 			if(lp->prev) lp->prev->next = lp->next;
 			if(lp->next) lp->next->prev = lp->prev;
-			/* If lp is the only element of the list then empty the list */
-			if(lp == attempts) attempts = NULL;
+			/* If lp is the head of the list then the next element becomes the head */
+			if(lp == attempts) attempts = lp->next;
 			lp->prev = lp->next = NULL;
 			if(attempt->srchost) {
 				free(attempt->srchost);

@@ -34,6 +34,8 @@
 #include <resolv.h>
 #include <getopt.h>
 #include <fcntl.h>
+#include <poll.h>
+#include <errno.h>
 
 static char version[] = "0.8";
 
@@ -158,7 +160,12 @@ int main(int argc, char** argv)
 			sendto(sd, "", 1, 0, infoptr->ai_addr, infoptr->ai_addrlen);
 		} else {
 			vprint("hitting tcp %s:%s\n", ipname, port);
-			connect(sd, infoptr->ai_addr, infoptr->ai_addrlen);
+			if(connect(sd, infoptr->ai_addr, infoptr->ai_addrlen) == -1 && errno == EINPROGRESS) {
+				/* Give the kernel a moment to actually emit the SYN before close();
+				 * newer macOS aborts a pending non-blocking connect on immediate close. */
+				struct pollfd pfd = { .fd = sd, .events = POLLOUT };
+				poll(&pfd, 1, 100);
+			}
 		}
 
 		close(sd);
